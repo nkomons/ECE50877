@@ -52,9 +52,9 @@ version, and its build options.
 
 | Axis | Members | Samples |
 |------|---------|---------|
-| Programs | OpenSSL, BoringSSL, LibreSSL, mbedTLS, wolfSSL, BearSSL, GnuTLS | 7 ClientHellos; 40 timed handshakes each for 6 (BoringSSL is ClientHello-only) |
+| Programs | OpenSSL, BoringSSL, LibreSSL, mbedTLS, wolfSSL, BearSSL, GnuTLS | 7 ClientHellos; 40 timed handshakes each for 6 (BoringSSL is a Chrome ClientHello only, not timed) |
 | Versions | OpenSSL 1.1.1w, 3.0.13, 3.3.2 | 40 each |
-| Builds | OpenSSL 3.3.2: AES-NI on/off; gcc -O3, clang, gcc -O0 | 12–40 each |
+| Builds | OpenSSL: AES-NI on vs masked at run time (12 each); 3.3.2 built with gcc -O3, clang, gcc -O0 (40 each) | 12–40 each |
 
 All captures were taken with `tcpdump` over loopback against a fixed
 `openssl s_server`, on one Ubuntu 24.04 machine (Intel Xeon 2.30 GHz with
@@ -85,20 +85,24 @@ cross-validation, reporting accuracy and macro-F1.
 
 | Task | Protocol features | Timing only | Combined |
 |------|------------------:|------------:|---------:|
-| Library family (6 timed libraries) | **1.000** | 0.883 (k-NN) / 0.708 (SVM) | 1.000 |
+| Library family (6 timed libraries) | **1.000** | 0.762 (k-NN) / 0.554 (SVM) | 1.000 |
 | 3 OpenSSL versions | **1.000** | 0.825 | 1.000 |
-| AES-NI build (identical ClientHello) | 0.50 (chance) | **1.000** | 1.000 |
+| AES-NI on vs masked (identical ClientHello) | 0.50 (chance, by construction) | **1.000** (AES-128-GCM throughput) | not run |
 | Across compilers (3.3.2, unseen gcc -O0) | **1.000** | 0.425 | 1.000 |
 
 All 7 libraries, BoringSSL included, have distinct protocol fingerprints.
 
 - **RQ1:** protocol features alone separate every library and every OpenSSL
-  version. Timing is what separates builds whose ClientHellos are identical
-  (AES-NI on/off: a ~62× AES-128-GCM throughput gap).
+  version. Configurations whose ClientHellos are identical need a timing
+  signal: with AES-NI masked, AES-128-GCM throughput (`openssl speed`) drops
+  ~62×, which separates the two perfectly. That is a local benchmark of bulk
+  encryption speed, not a handshake time (see Limitations).
 - **RQ2:** with simulated jitter of N(0, s), timing-only accuracy falls from
-  0.71 at s = 0 to 0.21 at s = 40 ms, while protocol and combined models stay at
-  1.00. Averaging handshakes helps timing: 0.70 with 1, 0.87 with 12.
-- **RQ3:** ClientHellos are byte-identical across gcc -O3, clang, and gcc -O0.
+  0.55 at s = 0 to 0.22 at s = 40 ms, while protocol and combined models stay at
+  1.00. Averaging handshakes helps timing: 0.55 with 1, 0.73 with 12 (one
+  random seed).
+- **RQ3:** the ClientHello fingerprint is identical across gcc -O3, clang, and
+  gcc -O0 (only the per-connection random, session id, and key share differ).
   A version classifier trained on the default builds still identifies 3.3.2
   built with clang or -O0 using protocol features (1.00), but timing alone drops
   to 0.425 on the -O0 build, whose handshakes take about twice as long.
@@ -181,6 +185,27 @@ at them with `GHOST_BUILD_ROOT`. Run order follows the module numbers:
 - **Timing is machine-specific.** Absolute times come from one 2-core VM, and
   "handshake time" is the wall-clock time to run a client process to
   completion, so it includes process start-up, not just the TLS exchange.
+- **BearSSL completes the handshake (client fix applied).** The BearSSL test
+  client originally had no trust anchor, rejected the server certificate, and
+  dropped the connection after the server's first flight (BearSSL error 62). It
+  now loads `cert.pem` as a trust anchor and the handshake completes (see
+  `caps/bearssl.pcap`), with an unchanged ClientHello. BearSSL was re-measured
+  with the completing client: its median handshake time is now ~65 ms, not the
+  ~4 ms of the earlier aborted handshake. The timing-only results (now
+  0.762 / 0.554) and the confusion, jitter, and scalability figures reflect
+  this. Only the 40 BearSSL samples were replaced; the other five libraries'
+  samples are from the original run. Protocol results are unaffected.
+- **Timing may partly reflect the test setup.** Median times for OpenSSL
+  (32.3 ms), mbedTLS (64.5 ms), GnuTLS (64.7 ms), and BearSSL (64.9 ms) sit
+  almost exactly on multiples of ~32 ms, which suggests a timer or scheduling effect on the VM
+  rather than library computation alone. In the version experiment, 3.0.13 is
+  the system OpenSSL and the other two are local builds, so version is mixed
+  with how the binary was built.
+- **The AES-NI result is not network-observable.** It uses one OpenSSL binary
+  with AES-NI masked at run time (`OPENSSL_ia32cap`) and classifies
+  `openssl speed` throughput measured on the machine itself. Handshake time
+  with and without AES-NI was not measured, and the 0.50 protocol-only figure
+  is assumed (identical ClientHello), not computed.
 - **Jitter is simulated.** Gaussian noise is added to the measured handshake
   time; it is not applied with `netem` and does not model reordering, loss, or
   retransmission.
