@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Secrets / generated server key (regenerate with 2_measurement/gen_cert.sh)
+key.pem
+
+# Compiled native clients (build with 1_capture/clients/Makefile)
+1_capture/clients/mbed_cli
+1_capture/clients/wolf_cli
+1_capture/clients/bear_cli
+1_capture/clients/goclient
+*.o
+
+# Locally built TLS libraries / OpenSSL versions (see ENVIRONMENT.md)
+# These are large and machine-specific; point GHOST_BUILD_ROOT at them instead.
+/libressl/
+/ossl/
+*.tgz
+
+# Scratch
+out/
+
+# macOS
+.DS_Store
