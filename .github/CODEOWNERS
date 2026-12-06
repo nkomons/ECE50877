@@ -1,0 +1,6 @@
+# Code ownership — GitHub requests a review from the owner when their files change.
+
+/1_capture/        @bgreenbe5155
+/2_measurement/    @gynseng
+/3_classification/ @nkomons
+/4_robustness_viz/ @kylen-purdue
