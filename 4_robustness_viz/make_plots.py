@@ -49,7 +49,7 @@ for i in range(len(labels)):
     for j in range(len(labels)):
         ax.text(j,i,cm[i,j],ha="center",va="center",color="white" if cm[i,j]>cm.max()/2 else "black",fontsize=9)
 ax.set_xlabel("predicted"); ax.set_ylabel("true")
-ax.set_title("Timing-only confusion matrix\n(GnuTLS<->mbedTLS, LibreSSL<->wolfSSL collide)")
+ax.set_title("Timing-only confusion matrix\nBearSSL/GnuTLS/mbedTLS collide; LibreSSL/wolfSSL collide", fontsize=9)
 fig.tight_layout(); fig.savefig("figures/fig_confusion_timing.png"); plt.close(fig)
 
 # ---- Plot 3: jitter robustness ----
