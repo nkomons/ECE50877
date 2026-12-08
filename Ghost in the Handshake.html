@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Ghost in the Handshake: explorer</title>
+<style>
+:root{
+  color-scheme:light;
+  --page:#f9f9f9; --surface:#ffffff; --wash:#f2f2f2; --ink:#191919; --ink2:#666666;
+  --grid:#e7e7e7; --axis:#c2c2c2; --border:rgba(11,11,11,.10);
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --s1rgb:37,125,224; --enc:#8a8a8a;
+  --sans:system-ui,-apple-system,"Segoe UI",sans-serif; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  color-scheme:dark;
+  --page:#0b0b0b; --surface:#191919; --wash:#242424; --ink:#efefef; --ink2:#9c9c9c;
+  --grid:#303030; --axis:#474747; --border:rgba(255,255,255,.10);
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --s1rgb:51,140,237; --enc:#7d7d7d;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+.wrap{max-width:1000px;margin:0 auto;padding:28px 18px 56px}
+h1{font-size:clamp(1.5rem,4vw,2rem);margin:0;letter-spacing:-.01em}
+h2{font-size:1.3rem;margin:0 0 4px;text-wrap:balance}
+h3{font-size:1rem;margin:0 0 6px}
+p{margin:0}
+.kicker{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);font-weight:600}
+.sub{color:var(--ink2);margin-top:6px;max-width:68ch}
+.lead{color:var(--ink2);max-width:70ch;margin-bottom:16px}
+.mono{font-family:var(--mono)}
+
+/* step navigation */
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin:22px 0 14px}
+.stepbtn{appearance:none;font:inherit;font-size:.86rem;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:7px;
+  padding:7px 12px 7px 8px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--ink2)}
+.stepbtn .n{width:20px;height:20px;border-radius:50%;background:var(--wash);color:var(--ink2);font-size:.74rem;display:grid;place-items:center}
+.stepbtn:hover{color:var(--ink)}
+.stepbtn[aria-selected="true"]{color:var(--surface);background:var(--ink);border-color:var(--ink)}
+.stepbtn[aria-selected="true"] .n{background:var(--surface);color:var(--ink)}
+:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:22px}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:14px}
+button.btn,select{appearance:none;font:inherit;font-size:.9rem;font-weight:600;cursor:pointer;padding:8px 14px;border-radius:9px;
+  border:1px solid var(--border);background:var(--surface);color:var(--ink)}
+button.btn:hover{background:var(--wash)}
+button.btn.primary{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+button.btn:disabled{opacity:.4;cursor:default}
+select{padding-right:30px;background-image:linear-gradient(45deg,transparent 50%,var(--ink2) 50%),linear-gradient(135deg,var(--ink2) 50%,transparent 50%);
+  background-position:calc(100% - 15px) 55%,calc(100% - 10px) 55%;background-size:5px 5px;background-repeat:no-repeat}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.controls label{font-size:.86rem;color:var(--ink2);font-weight:600}
+.spacer{flex:1}
+
+/* takeaway and notes */
+.takeaway{margin-top:18px;padding:12px 14px;border-radius:10px;background:var(--wash);border-left:4px solid var(--ink);font-size:.95rem;max-width:78ch}
+.takeaway b{font-weight:700}
+.note{font-size:.84rem;color:var(--ink2);margin-top:10px;max-width:78ch}
+
+/* stat tiles */
+.tiles{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 16px}
+.tile{flex:1;min-width:150px;border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+.tile .v{font-size:1.7rem;font-weight:700;line-height:1.15;display:flex;align-items:center;gap:8px}
+.tile .l{font-size:.82rem;color:var(--ink2)}
+.sw{width:10px;height:10px;border-radius:2px;display:inline-block;flex:none}
+.key{width:16px;height:0;border-top:2px solid;display:inline-block;flex:none}
+
+/* charts */
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{font-family:var(--sans);fill:var(--ink2);font-size:12px}
+svg text.ink{fill:var(--ink)}
+svg .tick{font-variant-numeric:tabular-nums}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.84rem;color:var(--ink2);margin:6px 0 8px}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.hit{fill:transparent;cursor:pointer}
+details.tv{margin-top:10px;font-size:.86rem}
+details.tv summary{cursor:pointer;color:var(--ink2);font-weight:600}
+table{border-collapse:collapse;font-size:.88rem}
+th,td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--grid)}
+th{font-size:.76rem;color:var(--ink2);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+
+/* sequence diagram */
+.seqgrid{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:820px){.seqgrid{grid-template-columns:1fr}}
+.notebook{border:1px solid var(--border);border-radius:12px;padding:14px;background:var(--wash);min-height:300px}
+.notebook h3{display:flex;align-items:center;gap:8px}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:.78rem;font-weight:700;padding:3px 9px;border-radius:999px;border:1px solid var(--border);background:var(--surface)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:.88rem;margin-top:8px}
+.kv dt{color:var(--ink2)} .kv dd{margin:0;font-variant-numeric:tabular-nums;font-weight:600}
+#seq{overflow-x:auto} #seq svg{min-width:500px}
+.msgrow{cursor:pointer}
+.msgrow .bg{fill:transparent}
+.msgrow:hover .bg,.msgrow.sel .bg{fill:var(--wash)}
+
+/* fingerprint table */
+#fpTable td,#fpTable th{white-space:nowrap}
+#fpTable tr.out td{opacity:.28;text-decoration:line-through}
+#fpTable tr.hitrow td{font-weight:700}
+#fpTable .col{background:rgba(var(--s1rgb),.14)}
+#fpTable td.name{font-weight:600}
+.status{min-height:3em;margin-top:12px;font-size:.95rem}
+
+/* confusion matrix */
+.cm td.c{width:58px;height:40px;text-align:center;font-variant-numeric:tabular-nums;border:2px solid var(--surface);border-radius:6px;cursor:default}
+.cm td.c.diag{box-shadow:inset 0 0 0 2px var(--ink)}
+.cm th{border:none;white-space:nowrap}
+.cm tr.selrow th{color:var(--ink)}
+.cm tbody tr{cursor:pointer}
+
+/* meters */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px}
+.card{border:1px solid var(--border);border-radius:12px;padding:14px}
+.card p{font-size:.88rem;color:var(--ink2)}
+.meter{display:grid;grid-template-columns:118px 1fr 52px;gap:10px;align-items:center;font-size:.86rem;margin-top:8px}
+.meter .track{height:12px;background:var(--wash);border-radius:0 4px 4px 0}
+.meter .fill{height:12px;border-radius:0 4px 4px 0}
+.meter .val{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.minitab{margin-top:10px;width:100%}
+.minitab td,.minitab th{padding:4px 6px;font-size:.82rem}
+
+input[type=range]{width:100%;accent-color:var(--ink)}
+.sliderrow{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;margin-bottom:12px}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:6px 0 4px}
+.flow .box{flex:1;min-width:150px;border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--wash)}
+.flow .box b{display:block;font-size:.95rem}
+.flow .box span{font-size:.84rem;color:var(--ink2)}
+.flow .arr{align-self:center;color:var(--ink2);font-size:1.2rem}
+ul.plain{margin:8px 0 0;padding-left:20px;max-width:78ch} ul.plain li{margin:4px 0}
+#tip{position:fixed;pointer-events:none;z-index:10;background:var(--ink);color:var(--surface);font-size:.82rem;padding:7px 10px;border-radius:8px;max-width:260px;display:none;line-height:1.35}
+#tip b{font-size:.95rem}
+#tip .k{display:inline-block;width:12px;border-top:2px solid;vertical-align:middle;margin-right:6px}
+footer{margin-top:22px;font-size:.84rem;color:var(--ink2)}
+footer details{margin-top:8px} footer summary{cursor:pointer;font-weight:600;color:var(--ink)}
+dl.terms{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:8px 0 0} dl.terms dt{font-weight:600;color:var(--ink)} dl.terms dd{margin:0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kicker">ECE 50877 · Final project explorer</div>
+  <h1>Ghost in the Handshake</h1>
+  <p class="sub">Encryption hides what a device says, but not which software is saying it. Follow the seven steps to see how someone listening on the network can tell which TLS library a device runs, using only our measured data.</p>
+
+  <div class="steps" role="tablist" aria-label="Steps" id="steps"></div>
+
+  <!-- 1 HANDSHAKE -->
+  <section class="panel" id="p1">
+    <h2>Before any encryption, the device introduces itself</h2>
+    <p class="lead">A TLS connection starts with a handshake. Pick a library and step through the handshake we captured from it. Blue messages can be read by anyone on the network; grey ones are encrypted.</p>
+    <div class="controls">
+      <label for="seqLib">Device runs</label><select id="seqLib"></select>
+      <button class="btn" id="seqPrev">Back</button>
+      <button class="btn primary" id="seqNext">Next message</button>
+      <button class="btn" id="seqPlay">Play</button>
+      <button class="btn" id="seqAll">Show all</button>
+    </div>
+    <div class="legend">
+      <span><span class="key" style="border-color:var(--s1)"></span>Readable by the observer</span>
+      <span><span class="key" style="border-color:var(--enc)"></span>Encrypted: only size, direction and time are visible</span>
+    </div>
+    <div class="seqgrid">
+      <div id="seq"></div>
+      <div class="notebook" id="notebook" aria-live="polite"></div>
+    </div>
+    <div class="takeaway"><b>The first message gives the device away.</b> The ClientHello has to be sent before any key exists, so it is never encrypted. Its contents, and how long the whole exchange takes, are the only two things this study uses.</div>
+    <p class="note">Times here come from one captured handshake per library on a loopback link. The timing results in later steps come from 40 separate timed runs per library, which also include the client program starting up.</p>
+  </section>
+
+  <!-- 2 FINGERPRINT -->
+  <section class="panel" id="p2" hidden>
+    <h2>Each library says hello differently</h2>
+    <p class="lead">These are the values each library put in its ClientHello. No two rows match. Capture a mystery device and read its hello one field at a time to see how quickly the candidates drop out.</p>
+    <div class="tiles">
+      <div class="tile"><div class="v">7 of 7</div><div class="l">libraries with a distinct ClientHello</div></div>
+      <div class="tile"><div class="v"><span class="sw" style="background:var(--s1)"></span>100%</div><div class="l">identified from the ClientHello alone (5-fold cross-validation)</div></div>
+    </div>
+    <div class="controls">
+      <button class="btn primary" id="mysNew">Capture a mystery device</button>
+      <button class="btn" id="mysNext" disabled>Read next field</button>
+      <button class="btn" id="mysReset" disabled>Clear</button>
+    </div>
+    <div class="scroll"><table id="fpTable"></table></div>
+    <div class="status" id="mysStatus" aria-live="polite"></div>
+    <div class="takeaway"><b>The fingerprint is fixed by the software.</b> A library always builds its ClientHello the same way, so matching it is close to a table lookup. The classifier in the project (a random forest over 11 of these values) does the same elimination automatically.</div>
+  </section>
+
+  <!-- 3 TIMING -->
+  <section class="panel" id="p3" hidden>
+    <h2>Timing is a weaker clue, because libraries tie</h2>
+    <p class="lead">Suppose the hello were hidden and only the duration of the handshake were known. Each dot is one of 40 timed handshakes per library. Libraries that land in the same place cannot be told apart by time.</p>
+    <div class="tiles">
+      <div class="tile"><div class="v"><span class="sw" style="background:var(--s2)"></span><span id="tKnn"></span></div><div class="l">timing only, k-nearest-neighbours model</div></div>
+      <div class="tile"><div class="v"><span class="sw" style="background:var(--s2)"></span><span id="tSvm"></span></div><div class="l">timing only, SVM model</div></div>
+      <div class="tile"><div class="v"><span class="sw" style="background:var(--s1)"></span>100%</div><div class="l">ClientHello only, for comparison</div></div>
+    </div>
+    <div id="strip"></div>
+    <details class="tv"><summary>Show as table</summary><div class="scroll"><table id="stripTable"></table></div></details>
+    <h3 style="margin-top:22px">Where the timing model goes wrong</h3>
+    <p class="lead" style="margin-bottom:8px">Each row is the true library; each column is what the SVM timing model guessed. Outlined cells are correct guesses. Select a row to read it in words.</p>
+    <div class="scroll"><table class="cm" id="cm"></table></div>
+    <div class="status" id="cmStatus" aria-live="polite"></div>
+    <div class="takeaway"><b>Three libraries finish at about 65 ms and two at about 8 ms.</b> Within each group the timing model is guessing. The times sit close to multiples of 32 ms, which suggests part of the delay comes from the test setup, not from the libraries' own work.</div>
+  </section>
+
+  <!-- 4 JITTER -->
+  <section class="panel" id="p4" hidden>
+    <h2>A noisy network ruins timing, not the fingerprint</h2>
+    <p class="lead">Real networks add random delay. Move the slider to add simulated jitter to every measured handshake time and watch what happens to each kind of evidence.</p>
+    <div class="sliderrow"><label for="jit"><b>Jitter</b> <span id="jitVal"></span></label><input type="range" id="jit" min="0" max="5" step="1" value="0"></div>
+    <div class="tiles">
+      <div class="tile"><div class="v"><span class="sw" style="background:var(--s2)"></span><span id="jT"></span></div><div class="l">timing only (SVM model)</div></div>
+      <div class="tile"><div class="v"><span class="sw" style="background:var(--s1)"></span><span id="jP"></span></div><div class="l">ClientHello, alone or combined with timing</div></div>
+    </div>
+    <div class="legend">
+      <span><span class="key" style="border-color:var(--s1)"></span>ClientHello, alone or combined with timing</span>
+      <span><span class="key" style="border-color:var(--s2)"></span>Timing only</span>
+    </div>
+    <div id="jitChart"></div>
+    <details class="tv"><summary>Show as table</summary><div class="scroll"><table id="jitTable"></table></div></details>
+    <div class="takeaway"><b>Jitter does not change what the hello says.</b> At 40 ms of jitter the timing-only model falls to 22%, not far above a blind guess among six libraries (17%), while the ClientHello still identifies every one.</div>
+    <p class="note">Jitter is simulated by adding random delay (normal distribution, the given standard deviation) to each measured time. It was not applied to live traffic and does not model packet loss or reordering.</p>
+  </section>
+
+  <!-- 5 SAMPLES -->
+  <section class="panel" id="p5" hidden>
+    <h2>Watching more handshakes helps timing, slowly</h2>
+    <p class="lead">An observer can wait and average several handshakes from the same device before guessing. Move the slider to change how many are averaged.</p>
+    <div class="sliderrow"><label for="smp"><b>Handshakes averaged</b> <span id="smpVal"></span></label><input type="range" id="smp" min="0" max="5" step="1" value="0"></div>
+    <div class="tiles">
+      <div class="tile"><div class="v"><span class="sw" style="background:var(--s2)"></span><span id="smpAcc"></span></div><div class="l">timing only (SVM model)</div></div>
+      <div class="tile"><div class="v"><span class="sw" style="background:var(--s1)"></span>100%</div><div class="l">ClientHello, from a single handshake</div></div>
+    </div>
+    <div id="smpChart"></div>
+    <details class="tv"><summary>Show as table</summary><div class="scroll"><table id="smpTable"></table></div></details>
+    <div class="takeaway"><b>Twelve handshakes still do not match one hello.</b> Averaging lifts timing from 55% to 73%, but the libraries that tie in time stay tied however long you watch.</div>
+    <p class="note">This curve comes from one random draw of the measured times, so read it as a trend. Over 20 different draws the 12-handshake figure averages about 69%.</p>
+  </section>
+
+  <!-- 6 VERSIONS AND BUILDS -->
+  <section class="panel" id="p6" hidden>
+    <h2>Same library, different version or build</h2>
+    <p class="lead">Knowing the library is a start. The version matters more, because vulnerabilities are tied to versions. Here the comparison is between copies of OpenSSL only.</p>
+    <div class="legend">
+      <span><span class="sw" style="background:var(--s1)"></span>ClientHello only</span>
+      <span><span class="sw" style="background:var(--s2)"></span>Timing only</span>
+      <span><span class="sw" style="background:var(--s3)"></span>Both together</span>
+    </div>
+    <div class="cards" id="cards"></div>
+    <div class="takeaway"><b>The hello reveals the version and survives a different compiler.</b> Timing changes with how the software was built, so a timing model trained on one build fails on another. Two builds with identical hellos can only be separated by speed measured on the machine itself, which a network observer cannot do.</div>
+  </section>
+
+  <!-- 7 SO WHAT -->
+  <section class="panel" id="p7" hidden>
+    <h2>Why it matters, and what we did not show</h2>
+    <p class="lead">Once the library and version are known, an attacker or a defender can look up which published vulnerabilities apply, without touching the device.</p>
+    <div class="flow">
+      <div class="box"><b>1. Listen</b><span>Capture one ClientHello from the device.</span></div><div class="arr">→</div>
+      <div class="box"><b>2. Match</b><span>Compare it with fingerprints of known libraries and versions.</span></div><div class="arr">→</div>
+      <div class="box"><b>3. Look up</b><span>Check public vulnerability lists for that library and version.</span></div>
+    </div>
+    <h3 style="margin-top:18px">Example from the report</h3>
+    <p style="max-width:78ch">Smart-bulb boards built on the ESP32 with ESP-IDF are documented to use mbedTLS; ESP8266 boards with the Arduino core or Tasmota use BearSSL. A ClientHello matching mbedTLS points to issues such as CVE-2024-23170 and CVE-2025-66442, both timing weaknesses in its RSA code.</p>
+    <h3 style="margin-top:18px">Limits of this study</h3>
+    <ul class="plain">
+      <li><b>No physical device was captured.</b> The libraries were run on a lab computer as stand-ins for the devices that use them.</li>
+      <li><b>One machine, one link.</b> All handshakes ran over loopback on one virtual machine, so the absolute times apply to that machine only.</li>
+      <li><b>Handshake time includes start-up.</b> It is the time to run the whole client program, not only the network exchange.</li>
+      <li><b>Jitter was simulated</b> by adding random delay to measured times.</li>
+      <li><b>The AES-NI result is a local speed test.</b> It cannot be measured from the network.</li>
+      <li><b>Narrow coverage.</b> One version of most libraries, three of OpenSSL, client side only.</li>
+    </ul>
+    <div class="takeaway"><b>In one sentence:</b> the unencrypted first message of a TLS handshake identified every library and OpenSSL version we tested, under jitter and across compilers, while handshake timing alone did not.</div>
+  </section>
+
+  <div class="nav"><button class="btn" id="back">← Back</button><button class="btn primary" id="fwd">Next →</button></div>
+
+  <footer>
+    Brendan Greenberg · Ot Moya Vidal · Nick Kennedy Komons · Kyle Neid. Every number on this page is read from the project's data files and packet captures.
+    <details><summary>Terms used on this page</summary>
+      <dl class="terms">
+        <dt>TLS</dt><dd>The protocol that encrypts most network traffic, including HTTPS.</dd>
+        <dt>TLS library</dt><dd>The software a device uses to speak TLS, such as OpenSSL or mbedTLS.</dd>
+        <dt>Handshake</dt><dd>The opening exchange where both sides agree on keys before any data is sent.</dd>
+        <dt>ClientHello</dt><dd>The first handshake message, sent by the device, listing what it supports.</dd>
+        <dt>Cipher suite</dt><dd>A named combination of encryption algorithms. The ClientHello lists all the device accepts.</dd>
+        <dt>Extension</dt><dd>An optional block in the ClientHello carrying extra settings.</dd>
+        <dt>Supported groups</dt><dd>The elliptic curves and key-exchange groups the device offers.</dd>
+        <dt>GREASE</dt><dd>Deliberate random placeholder values some libraries add. They are ignored when counting.</dd>
+        <dt>Jitter</dt><dd>Random variation in network delay.</dd>
+        <dt>Accuracy</dt><dd>The share of handshakes whose library the model named correctly, tested on handshakes it was not trained on.</dd>
+        <dt>AES-NI</dt><dd>Processor instructions that make AES encryption much faster.</dd>
+      </dl>
+    </details>
+  </footer>
+</div>
+<div id="tip" role="status"></div>
+
+<script>
+const D = {"libs":["openssl","boringssl","libressl","mbedtls","wolfssl","bearssl","gnutls"],"feat":{"openssl":{"tls13":1,"has_grease":0,"n_ciphers":31,"n_ext":9,"n_curves":10,"n_sigalgs":20,"n_ecpf":3,"first_cipher":4866,"first_ext":11,"last_ext":51,"first_curve":29},"boringssl":{"tls13":1,"has_grease":1,"n_ciphers":15,"n_ext":15,"n_curves":4,"n_sigalgs":12,"n_ecpf":1,"first_cipher":4865,"first_ext":10,"last_ext":45,"first_curve":4588},"libressl":{"tls13":1,"has_grease":0,"n_ciphers":46,"n_ext":6,"n_curves":4,"n_sigalgs":11,"n_ecpf":1,"first_cipher":4866,"first_ext":43,"last_ext":11,"first_curve":29},"mbedtls":{"tls13":0,"has_grease":0,"n_ciphers":80,"n_ext":7,"n_curves":13,"n_sigalgs":8,"n_ecpf":1,"first_cipher":52392,"first_ext":0,"last_ext":35,"first_curve":25},"wolfssl":{"tls13":1,"has_grease":0,"n_ciphers":60,"n_ext":9,"n_curves":13,"n_sigalgs":17,"n_ecpf":1,"first_cipher":4865,"first_ext":65037,"last_ext":23,"first_curve":25},"bearssl":{"tls13":0,"has_grease":0,"n_ciphers":45,"n_ext":5,"n_curves":4,"n_sigalgs":10,"n_ecpf":1,"first_cipher":52393,"first_ext":65281,"last_ext":11,"first_curve":23},"gnutls":{"tls13":1,"has_grease":0,"n_ciphers":29,"n_ext":12,"n_curves":10,"n_sigalgs":16,"n_ecpf":1,"first_cipher":4866,"first_ext":45,"last_ext":10,"first_curve":23}},"timing":{"openssl":[32.29,32.31,32.3,32.46,32.23,64.34,32.22,32.32,32.31,32.14,32.32,32.21,32.35,32.45,32.45,32.16,32.14,64.77,32.32,32.43,32.13,32.2,32.26,32.35,64.64,32.47,32.2,32.14,32.24,32.54,32.15,32.22,32.21,32.43,64.51,32.86,32.85,32.56,32.62,32.56],"gnutls":[64.5,64.62,64.6,64.37,64.54,64.74,64.78,64.75,64.8,64.63,64.69,64.86,64.71,64.82,64.61,64.64,64.69,64.71,64.66,64.99,65.11,64.74,64.89,64.89,64.8,64.7,64.66,64.74,64.83,64.85,65.14,65.36,64.98,64.57,64.62,64.65,64.73,65.02,64.77,64.46],"mbedtls":[64.42,64.51,64.49,64.5,64.48,64.61,64.33,65.13,64.58,64.39,64.53,64.56,65.1,64.41,64.51,64.42,64.4,64.4,64.35,64.67,64.46,64.39,64.55,64.73,65.55,64.78,64.36,64.41,64.33,64.44,67.7,64.47,64.51,64.33,64.46,64.59,64.41,64.31,66.74,64.57],"wolfssl":[7.92,7.91,7.92,8.05,7.87,7.9,7.85,7.98,8.14,7.95,8.09,7.98,7.92,8.01,7.96,8.01,8.12,7.98,7.92,8.09,8.07,8.33,7.96,8.0,8.05,7.91,7.91,7.9,8.02,7.96,7.97,8.02,7.94,7.94,7.93,7.96,8.04,8.22,7.95,7.94],"libressl":[16.11,16.06,16.73,16.21,16.13,15.99,15.97,15.93,8.05,8.13,7.77,7.76,7.92,7.81,16.04,15.95,7.81,7.83,7.84,7.76,15.88,7.71,8.22,7.71,7.81,7.87,10.82,7.8,7.76,7.84,7.74,7.81,7.8,7.79,7.86,7.76,7.78,7.81,7.77,7.79],"bearssl":[64.76,64.87,64.79,65.11,65.12,65.24,65.26,64.76,65.18,65.06,65.2,64.71,65.18,65.16,65.12,65.17,64.58,64.73,64.79,65.05,65.28,64.79,64.56,64.86,64.64,64.74,67.1,71.71,64.53,64.55,64.56,64.73,64.76,65.27,64.89,65.35,65.14,64.61,64.67,64.78]},"median":{"openssl":32.3,"gnutls":64.7,"mbedtls":64.5,"wolfssl":8.0,"libressl":7.8,"bearssl":64.9},"cmLabels":["bearssl","gnutls","libressl","mbedtls","openssl","wolfssl"],"cm":[[1,22,0,17,0,0],[0,11,0,29,0,0],[0,0,11,0,0,29],[1,5,0,34,0,0],[0,0,0,4,36,0],[0,0,0,0,0,40]],"jitter":{"ms":[0,2,5,10,20,40],"timing":[0.5541666666666666,0.5666666666666667,0.5208333333333333,0.4583333333333333,0.35833333333333334,0.2166666666666667],"proto":[1.0,1.0,1.0,1.0,1.0,1.0],"combined":[1.0,1.0,1.0,1.0,1.0,1.0]},"samples":{"n":[1,2,3,5,8,12],"acc":[0.5472222222222223,0.6194444444444445,0.6277777777777779,0.6083333333333334,0.6583333333333332,0.7305555555555555]},"versions":{"proto":1.0,"timing":0.825,"combined":1.0,"labels":["1.1.1w","3.0.13","3.3.2"],"median":{"1.1.1w":11.9,"3.0.13":35.8,"3.3.2":16.4},"feat":{"1.1.1w":{"n_curves":5,"n_sigalgs":23,"n_ciphers":31,"n_ext":9},"3.0.13":{"n_curves":10,"n_sigalgs":20,"n_ciphers":31,"n_ext":9},"3.3.2":{"n_curves":10,"n_sigalgs":23,"n_ciphers":31,"n_ext":9}}},"q3":{"median":{"gcc-O3 (3.3.2)":15.8,"clang (3.3.2)":15.8,"gcc-O0 (3.3.2)":31.9},"transfer":{"protocol-only":{"clang (3.3.2)":1.0,"gcc-O0 (3.3.2)":1.0},"timing-only":{"clang (3.3.2)":1.0,"gcc-O0 (3.3.2)":0.425},"combined":{"clang (3.3.2)":1.0,"gcc-O0 (3.3.2)":1.0}},"identical":true},"aes":{"on":14.64,"off":0.235,"n":12,"ratio":62.3,"timing_acc":1.0,"proto_acc":0.5},"acc":{"knn":0.7625,"svm":0.5541666666666666},"seq":{"openssl":[{"t":0.0,"dir":"c2s","len":293,"clear":["Client Hello"],"enc":0},{"t":1.37,"dir":"s2c","len":1337,"clear":["Server Hello","Change Cipher Spec"],"enc":4},{"t":2.19,"dir":"c2s","len":80,"clear":["Change Cipher Spec"],"enc":1},{"t":2.3,"dir":"c2s","len":24,"clear":[],"enc":1},{"t":2.36,"dir":"s2c","len":255,"clear":[],"enc":1},{"t":2.41,"dir":"s2c","len":255,"clear":[],"enc":1},{"t":2.42,"dir":"s2c","len":24,"clear":[],"enc":1}],"boringssl":[{"t":0.0,"dir":"c2s","len":1709,"clear":["Client Hello"],"enc":0},{"t":1.85,"dir":"s2c","len":1321,"clear":["Server Hello","Change Cipher Spec"],"enc":4},{"t":16.08,"dir":"c2s","len":64,"clear":["Change Cipher Spec"],"enc":1},{"t":16.57,"dir":"s2c","len":239,"clear":[],"enc":1},{"t":16.6,"dir":"s2c","len":239,"clear":[],"enc":1},{"t":16.62,"dir":"s2c","len":24,"clear":[],"enc":1},{"t":17.22,"dir":"c2s","len":664,"clear":[],"enc":1}],"libressl":[{"t":0.0,"dir":"c2s","len":277,"clear":["Client Hello"],"enc":0},{"t":2.23,"dir":"s2c","len":1337,"clear":["Server Hello","Change Cipher Spec"],"enc":4},{"t":2.73,"dir":"c2s","len":6,"clear":["Change Cipher Spec"],"enc":0},{"t":2.84,"dir":"c2s","len":98,"clear":[],"enc":2},{"t":3.02,"dir":"s2c","len":255,"clear":[],"enc":1}],"mbedtls":[{"t":0.0,"dir":"c2s","len":300,"clear":["Client Hello"],"enc":0},{"t":1.33,"dir":"s2c","len":1281,"clear":["Server Hello","Certificate","Server Key Exchange","Server Hello Done"],"enc":0},{"t":5.47,"dir":"c2s","len":143,"clear":["Client Key Exchange"],"enc":0},{"t":47.44,"dir":"c2s","len":43,"clear":["Change Cipher Spec"],"enc":1},{"t":47.65,"dir":"s2c","len":234,"clear":["New Session Ticket","Change Cipher Spec"],"enc":1},{"t":47.68,"dir":"s2c","len":23,"clear":[],"enc":1}],"wolfssl":[{"t":0.0,"dir":"c2s","len":565,"clear":["Client Hello"],"enc":0},{"t":1.56,"dir":"s2c","len":1348,"clear":["Server Hello","Change Cipher Spec"],"enc":4},{"t":2.59,"dir":"c2s","len":58,"clear":[],"enc":1},{"t":2.77,"dir":"s2c","len":239,"clear":[],"enc":1},{"t":2.8,"dir":"s2c","len":239,"clear":[],"enc":1},{"t":2.81,"dir":"s2c","len":24,"clear":[],"enc":1}],"bearssl":[{"t":0.0,"dir":"c2s","len":209,"clear":["Client Hello"],"enc":0},{"t":2.32,"dir":"s2c","len":1237,"clear":["Server Hello","Certificate","Server Key Exchange","Server Hello Done"],"enc":0},{"t":4.03,"dir":"c2s","len":75,"clear":["Client Key Exchange"],"enc":0},{"t":47.66,"dir":"c2s","len":43,"clear":["Change Cipher Spec"],"enc":1},{"t":47.86,"dir":"s2c","len":43,"clear":["Change Cipher Spec"],"enc":1},{"t":48.25,"dir":"s2c","len":23,"clear":[],"enc":1}],"gnutls":[{"t":0.0,"dir":"c2s","len":369,"clear":["Client Hello"],"enc":0},{"t":2.12,"dir":"s2c","len":1396,"clear":["Server Hello","Change Cipher Spec"],"enc":4},{"t":2.37,"dir":"c2s","len":6,"clear":["Change Cipher Spec"],"enc":0},{"t":46.23,"dir":"c2s","len":98,"clear":[],"enc":2},{"t":46.41,"dir":"s2c","len":255,"clear":[],"enc":1},{"t":46.46,"dir":"s2c","len":255,"clear":[],"enc":1},{"t":46.49,"dir":"s2c","len":24,"clear":[],"enc":1}]}};
+const NICE = {openssl:"OpenSSL",boringssl:"BoringSSL",libressl:"LibreSSL",mbedtls:"mbedTLS",wolfssl:"wolfSSL",bearssl:"BearSSL",gnutls:"GnuTLS"};
+const $ = s => document.querySelector(s);
+const NS = "http://www.w3.org/2000/svg";
+function h(tag, attrs, ...kids){const e=document.createElement(tag);for(const k in attrs||{}){if(k==="text")e.textContent=attrs[k];else if(k.startsWith("on"))e.addEventListener(k.slice(2),attrs[k]);else e.setAttribute(k,attrs[k]);}kids.flat().forEach(c=>e.append(c));return e;}
+function s(tag, attrs, text){const e=document.createElementNS(NS,tag);for(const k in attrs||{})e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;return e;}
+const pct = (x,d=0) => (x*100).toFixed(d)+"%";
+
+/* tooltip */
+const tip = $("#tip");
+function showTip(ev, build){tip.replaceChildren();build(tip);tip.style.display="block";moveTip(ev);}
+function moveTip(ev){const r=tip.getBoundingClientRect();let x=(ev.clientX??0)+14,y=(ev.clientY??0)+14;
+  if(x+r.width>innerWidth-8)x=(ev.clientX??0)-r.width-14; if(y+r.height>innerHeight-8)y=(ev.clientY??0)-r.height-14; tip.style.left=Math.max(8,x)+"px";tip.style.top=Math.max(8,y)+"px";}
+function hideTip(){tip.style.display="none";}
+function tipOn(el, build){el.addEventListener("pointermove",ev=>showTip(ev,build));el.addEventListener("pointerleave",hideTip);
+  el.addEventListener("focus",()=>{const r=el.getBoundingClientRect();showTip({clientX:r.left+r.width/2,clientY:r.top},build);});el.addEventListener("blur",hideTip);}
+
+/* ---------- step navigation ---------- */
+const STEPS = ["Handshake","Fingerprint","Timing","Noisy network","Averaging","Versions & builds","Why it matters"];
+let cur = 0;
+STEPS.forEach((t,i)=>$("#steps").append(h("button",{class:"stepbtn",role:"tab",id:"tab"+i,"aria-controls":"p"+(i+1),onclick:()=>go(i)},h("span",{class:"n",text:i+1}),h("span",{text:t}))));
+function go(i){cur=Math.max(0,Math.min(STEPS.length-1,i));
+  STEPS.forEach((_,k)=>{$("#p"+(k+1)).hidden=k!==cur;$("#tab"+k).setAttribute("aria-selected",k===cur);});
+  $("#back").disabled=cur===0;$("#fwd").disabled=cur===STEPS.length-1;stopPlay();}
+$("#back").onclick=()=>{go(cur-1);scrollTo({top:0})};$("#fwd").onclick=()=>{go(cur+1);scrollTo({top:0})};
+
+/* ---------- 1. sequence diagram ---------- */
+const EXPLAIN = {
+  "Client Hello":"The device opens by listing everything it supports. No key exists yet, so this is sent unencrypted. This list is the fingerprint.",
+  "Server Hello":"The server picks one option from the device's list. Also unencrypted.",
+  "Certificate":"The server proves who it is. In TLS 1.2 this certificate is sent unencrypted.",
+  "Server Key Exchange":"The server's half of the key exchange. Readable, but it does not reveal the key.",
+  "Server Hello Done":"The server signals it has finished its opening messages.",
+  "Client Key Exchange":"The device's half of the key exchange. Readable, but it does not reveal the key.",
+  "Change Cipher Spec":"A marker meaning: everything after this is encrypted.",
+  "New Session Ticket":"A ticket for resuming this session later. In TLS 1.2 it is sent unencrypted."
+};
+const FIELDS = [["tls13","Offers TLS 1.3",v=>v?"yes":"no"],["has_grease","Adds GREASE values",v=>v?"yes":"no"],["n_curves","Supported groups",v=>v],["n_ciphers","Cipher suites",v=>v],
+  ["n_ext","Extensions",v=>v],["n_sigalgs","Signature algorithms",v=>v],["n_ecpf","EC point formats",v=>v],["first_cipher","First cipher suite (id)",v=>v],["first_ext","First extension (id)",v=>v]];
+let seqLib="mbedtls", seqShown=1, seqSel=0, playTimer=null;
+D.libs.forEach(l=>$("#seqLib").append(h("option",{value:l,text:NICE[l]})));$("#seqLib").value=seqLib;
+function msgLabel(p){const parts=[...p.clear];if(p.enc)parts.push(p.enc===1?"1 encrypted record":p.enc+" encrypted records");return parts.join(" · ");}
+function readable(p){return p.clear.some(m=>m!=="Change Cipher Spec");}
+function drawSeq(){
+  const P=D.seq[seqLib], W=620, xa=92, xb=560, xo=(xa+xb)/2, top=58, rowH=52, GAP=26;
+  const ys=[];let acc=top;P.forEach((p,i)=>{if(i>0&&p.t-P[i-1].t>10)acc+=GAP;ys.push(acc+26);acc+=rowH;});
+  const H=acc+14;
+  const svg=s("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"Sequence of handshake messages between the device and the server"});
+  svg.append(s("rect",{x:xo-22,y:8,width:44,height:H-12,rx:8,fill:"var(--wash)"}));
+  [[xa,"Device",NICE[seqLib]],[xo,"Observer","listens only"],[xb,"Server",""]].forEach(([x,a,b])=>{
+    svg.append(s("line",{x1:x,y1:44,x2:x,y2:H-6,stroke:"var(--axis)","stroke-width":1}));
+    svg.append(s("text",{x,y:22,"text-anchor":"middle",class:"ink","font-weight":700,"font-size":14},a));
+    if(b)svg.append(s("text",{x,y:38,"text-anchor":"middle","font-size":12.5},b));});
+  P.forEach((p,i)=>{
+    if(i>=seqShown)return;
+    const y=ys[i], r=readable(p), col=r?"var(--s1)":"var(--enc)", c2s=p.dir==="c2s";
+    const g=s("g",{class:"msgrow"+(i===seqSel?" sel":""),tabindex:0,role:"button","aria-label":`Message ${i+1}: ${msgLabel(p)}`});
+    g.append(s("rect",{class:"bg",x:0,y:y-30,width:W,height:rowH-4,rx:8}));
+    g.append(s("text",{x:4,y:y+4,class:"tick","font-size":12.5},p.t.toFixed(1)+" ms"));
+    const x1=c2s?xa:xb, x2=c2s?xb:xa, d=c2s?1:-1;
+    g.append(s("line",{x1,y1:y,x2:x2-d*7,y2:y,stroke:col,"stroke-width":2,"stroke-linecap":"round"}));
+    g.append(s("path",{d:`M${x2},${y} l${-d*9},-5 v10 z`,fill:col}));
+    g.append(s("circle",{cx:xo,cy:y,r:9,fill:col,stroke:"var(--wash)","stroke-width":2}));
+    if(r){g.append(s("path",{d:`M${xo-5.5},${y} q5.5,-5.5 11,0 q-5.5,5.5 -11,0 z`,fill:"none",stroke:"#fff","stroke-width":1.3}));g.append(s("circle",{cx:xo,cy:y,r:1.6,fill:"#fff"}));}
+    else{g.append(s("rect",{x:xo-3.6,y:y-.8,width:7.2,height:5.4,rx:1,fill:"#fff"}));g.append(s("path",{d:`M${xo-2.3},${y-.8} v-1.6 a2.3,2.3 0 0 1 4.6,0 v1.6`,fill:"none",stroke:"#fff","stroke-width":1.3}));}
+    const lab=s("text",{x:xo,y:y-11,"text-anchor":"middle",class:"ink","font-size":12.5,"font-weight":i===seqSel?700:500},msgLabel(p));
+    g.append(lab);
+    g.addEventListener("click",()=>{seqSel=i;drawSeq();});g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();seqSel=i;drawSeq();}});
+    svg.append(g);
+    if(i>0&&p.t-P[i-1].t>10){const gy=y-rowH/2-GAP/2-2;svg.append(s("rect",{x:xa+14,y:gy-12,width:xb-xa-28,height:20,rx:10,fill:"var(--surface)",stroke:"var(--grid)"}));
+      svg.append(s("text",{x:xo,y:gy+2.5,"text-anchor":"middle","font-size":12},`${(p.t-P[i-1].t).toFixed(0)} ms pause: nothing is sent`));}
+  });
+  $("#seq").replaceChildren(svg);
+  $("#seqPrev").disabled=seqShown<=1;$("#seqNext").disabled=seqShown>=P.length;
+  drawNotebook();
+}
+function drawNotebook(){
+  const P=D.seq[seqLib], p=P[seqSel], nb=$("#notebook"), r=readable(p);
+  nb.replaceChildren(h("h3",{},h("span",{text:"What the observer sees"})));
+  nb.append(h("p",{},h("span",{class:"badge"},h("span",{class:"sw",style:`background:${r?"var(--s1)":"var(--enc)"};border-radius:50%`}),h("span",{text:r?(p.enc?"Partly readable":"Readable"):"Encrypted"})),
+    h("span",{text:`  Message ${seqSel+1} of ${P.length}`,style:"font-size:.84rem;color:var(--ink2)"})));
+  nb.append(h("dl",{class:"kv"},h("dt",{text:"Direction"}),h("dd",{text:p.dir==="c2s"?"Device → Server":"Server → Device"}),
+    h("dt",{text:"Size"}),h("dd",{text:p.len.toLocaleString()+" bytes"}),h("dt",{text:"Time"}),h("dd",{text:p.t.toFixed(1)+" ms after the hello"})));
+  const ul=h("ul",{class:"plain",style:"padding-left:18px;font-size:.88rem"});
+  p.clear.forEach(m=>ul.append(h("li",{},h("b",{text:m+". "}),h("span",{text:EXPLAIN[m]||""}))));
+  if(p.enc)ul.append(h("li",{},h("b",{text:(p.enc===1?"Encrypted record. ":p.enc+" encrypted records. ")}),h("span",{text:"The contents are hidden. The observer learns only the size, the direction and the time."})));
+  nb.append(ul);
+  if(p.clear.includes("Client Hello")){
+    nb.append(h("h3",{text:`${NICE[seqLib]}'s fingerprint`,style:"margin-top:12px"}));
+    const dl=h("dl",{class:"kv"});FIELDS.forEach(([k,lab,f])=>dl.append(h("dt",{text:lab}),h("dd",{text:f(D.feat[seqLib][k])})));nb.append(dl);
+  }
+  if(seqSel===P.length-1){
+    const med=D.median[seqLib];
+    nb.append(h("p",{style:"margin-top:12px;font-size:.88rem",text:`Last message ${p.t.toFixed(1)} ms after the hello. `+(med?`In the 40 timed runs, ${NICE[seqLib]}'s median was ${med} ms.`:`${NICE[seqLib]} was captured from Chrome and was not timed.`)}));
+  }
+}
+function stopPlay(){if(playTimer){clearInterval(playTimer);playTimer=null;$("#seqPlay").textContent="Play";}}
+$("#seqLib").onchange=e=>{seqLib=e.target.value;seqShown=1;seqSel=0;stopPlay();drawSeq();};
+$("#seqNext").onclick=()=>{stopPlay();seqShown++;seqSel=seqShown-1;drawSeq();};
+$("#seqPrev").onclick=()=>{stopPlay();seqShown--;seqSel=seqShown-1;drawSeq();};
+$("#seqAll").onclick=()=>{stopPlay();seqShown=D.seq[seqLib].length;seqSel=0;drawSeq();};
+$("#seqPlay").onclick=()=>{if(playTimer){stopPlay();return;}
+  if(seqShown>=D.seq[seqLib].length){seqShown=1;seqSel=0;drawSeq();}
+  $("#seqPlay").textContent="Pause";
+  playTimer=setInterval(()=>{if(seqShown>=D.seq[seqLib].length){stopPlay();return;}seqShown++;seqSel=seqShown-1;drawSeq();},1300);};
+
+/* ---------- 2. fingerprint table and mystery device ---------- */
+const FP_COLS=[["tls13","Offers TLS 1.3"],["has_grease","GREASE"],["n_curves","Supported groups"],["n_ciphers","Cipher suites"],["n_ext","Extensions"],["n_sigalgs","Signature algorithms"],["first_ext","First extension (id)"]];
+const yn=(k,v)=>(k==="tls13"||k==="has_grease")?(v?"yes":"no"):v;
+let mys=null, mysStep=0;
+function alive(step){return D.libs.filter(l=>FP_COLS.slice(0,step).every(([k])=>D.feat[l][k]===D.feat[mys][k]));}
+function drawFP(){
+  const t=$("#fpTable");t.replaceChildren();
+  const left=mys?alive(mysStep):D.libs, done=mys&&left.length===1;
+  const hr=h("tr",{},h("th",{text:"Library"}));FP_COLS.forEach(([k,lab],i)=>hr.append(h("th",{class:"num"+(mys&&i<mysStep?" col":""),text:lab})));
+  t.append(h("thead",{},hr));
+  const tb=h("tbody");
+  if(mys){const r=h("tr",{class:"hitrow"},h("td",{class:"name",text:done?"Mystery device = "+NICE[mys]:"Mystery device"}));
+    FP_COLS.forEach(([k],i)=>r.append(h("td",{class:"num"+(i<mysStep?" col":""),text:i<mysStep?yn(k,D.feat[mys][k]):"?"})));tb.append(r);}
+  D.libs.forEach(l=>{const r=h("tr",{class:(mys&&!left.includes(l)?"out":"")+(done&&l===mys?" hitrow":"")},h("td",{class:"name",text:NICE[l]}));
+    FP_COLS.forEach(([k],i)=>r.append(h("td",{class:"num"+(mys&&i<mysStep?" col":""),text:yn(k,D.feat[l][k])})));tb.append(r);});
+  t.append(tb);
+  const st=$("#mysStatus");st.replaceChildren();
+  if(!mys){st.textContent="Seven candidates. Capture a mystery device to start.";}
+  else if(mysStep===0){st.textContent="A ClientHello has been captured from an unknown device. All seven libraries are still possible. Read its first field.";}
+  else{const [k,lab]=FP_COLS[mysStep-1];
+    st.append(h("span",{},h("b",{text:`${lab}: ${yn(k,D.feat[mys][k])}. `}),
+      h("span",{text:done?`Only ${NICE[mys]} matches. Identified after reading ${mysStep} ${mysStep===1?"field":"fields"} of one message.`:`${left.length} libraries still match: ${left.map(l=>NICE[l]).join(", ")}.`})));}
+  $("#mysNext").disabled=!mys||done;$("#mysReset").disabled=!mys;
+}
+$("#mysNew").onclick=()=>{let n;do{n=D.libs[Math.floor(Math.random()*D.libs.length)];}while(n===mys);mys=n;mysStep=0;drawFP();};
+$("#mysNext").onclick=()=>{mysStep++;drawFP();};
+$("#mysReset").onclick=()=>{mys=null;mysStep=0;drawFP();};
+
+/* ---------- 3. timing strip plot and confusion matrix ---------- */
+function drawStrip(){
+  const libs=Object.keys(D.timing).sort((a,b)=>D.median[a]-D.median[b]);
+  const W=720,L=84,Rm=70,top=30,rowH=34,H=top+libs.length*rowH+34,xmax=75,x=v=>L+v/xmax*(W-L-Rm);
+  const svg=s("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"Handshake time of each timed handshake, by library"});
+  [[5.5,10.5,"about 8 ms"],[62,68,"about 65 ms"]].forEach(([a,b,lab])=>{svg.append(s("rect",{x:x(a),y:top-4,width:x(b)-x(a),height:libs.length*rowH+4,fill:"var(--wash)",rx:4}));
+    svg.append(s("text",{x:(x(a)+x(b))/2,y:top-10,"text-anchor":"middle","font-size":11.5},"tie at "+lab));});
+  for(let t=0;t<=70;t+=10){svg.append(s("line",{x1:x(t),y1:top,x2:x(t),y2:top+libs.length*rowH,stroke:"var(--grid)"}));svg.append(s("text",{x:x(t),y:top+libs.length*rowH+16,"text-anchor":"middle",class:"tick"},t));}
+  svg.append(s("text",{x:x(35),y:H-2,"text-anchor":"middle"},"handshake time (ms)"));
+  libs.forEach((l,i)=>{const cy=top+i*rowH+rowH/2, v=D.timing[l];
+    svg.append(s("text",{x:L-10,y:cy+4,"text-anchor":"end",class:"ink","font-weight":600},NICE[l]));
+    v.forEach((ms,j)=>svg.append(s("circle",{cx:x(Math.min(ms,xmax)),cy:cy+((j*7)%11-5)*1.7,r:3.2,fill:"var(--s2)","fill-opacity":.55})));
+    svg.append(s("text",{x:W-Rm+8,y:cy+4,class:"ink tick","font-weight":600},D.median[l].toFixed(1)+" ms"));
+    const hit=s("rect",{class:"hit",x:0,y:cy-rowH/2,width:W,height:rowH,tabindex:0,"aria-label":`${NICE[l]} median ${D.median[l]} ms`});
+    tipOn(hit,t=>{t.append(h("b",{text:D.median[l].toFixed(1)+" ms"}),h("div",{text:`${NICE[l]} median`}),h("div",{text:`Range ${Math.min(...v).toFixed(1)} to ${Math.max(...v).toFixed(1)} ms over ${v.length} handshakes`}));});
+    svg.append(hit);});
+  svg.append(s("text",{x:W-Rm+8,y:top-10,"font-size":11.5},"median"));
+  $("#strip").replaceChildren(svg);
+  const tb=$("#stripTable");tb.replaceChildren(h("thead",{},h("tr",{},h("th",{text:"Library"}),h("th",{class:"num",text:"Median (ms)"}),h("th",{class:"num",text:"Fastest"}),h("th",{class:"num",text:"Slowest"}),h("th",{class:"num",text:"Handshakes"}))));
+  const b=h("tbody");libs.forEach(l=>{const v=D.timing[l];b.append(h("tr",{},h("td",{text:NICE[l]}),h("td",{class:"num",text:D.median[l].toFixed(1)}),h("td",{class:"num",text:Math.min(...v).toFixed(1)}),h("td",{class:"num",text:Math.max(...v).toFixed(1)}),h("td",{class:"num",text:v.length})));});tb.append(b);
+}
+let cmSel=0;
+function drawCM(){
+  const L=D.cmLabels,t=$("#cm");t.replaceChildren();
+  const hr=h("tr",{},h("th",{text:"True library ↓  Guess →"}));L.forEach(l=>hr.append(h("th",{text:NICE[l],style:"text-align:center"})));t.append(h("thead",{},hr));
+  const tb=h("tbody");
+  L.forEach((rl,i)=>{const tot=D.cm[i].reduce((a,b)=>a+b,0);
+    const r=h("tr",{class:i===cmSel?"selrow":"",tabindex:0,onclick:()=>{cmSel=i;drawCM();},onkeydown:e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();cmSel=i;drawCM();}}},h("th",{text:NICE[rl],style:"text-align:right"}));
+    L.forEach((cl,j)=>{const v=D.cm[i][j],a=v/tot;
+      const td=h("td",{class:"c"+(i===j?" diag":""),style:`background:rgba(var(--s1rgb),${(a*.92).toFixed(2)});color:${a>.55?"#fff":"var(--ink)"}`,text:v||""});
+      tipOn(td,tp=>{tp.append(h("b",{text:v+" of "+tot}),h("div",{text:`${NICE[rl]} handshakes guessed as ${NICE[cl]}`+(i===j?" (correct)":"")}));});r.append(td);});
+    tb.append(r);});
+  t.append(tb);
+  const row=D.cm[cmSel],tot=row.reduce((a,b)=>a+b,0),ok=row[cmSel];
+  const wrong=row.map((v,j)=>[v,j]).filter(([v,j])=>v&&j!==cmSel).sort((a,b)=>b[0]-a[0]).map(([v,j])=>`${v} as ${NICE[L[j]]}`);
+  $("#cmStatus").replaceChildren(h("span",{},h("b",{text:`${NICE[L[cmSel]]}: ${ok} of ${tot} correct. `}),h("span",{text:wrong.length?`The timing model mistook ${wrong.join(", ")}.`:"The timing model never mistook it for another library."})));
+}
+
+/* ---------- line chart with crosshair ---------- */
+function lineChart(el,{xs,series,xLabel,sel,onPick,yMin=0,fmtX=v=>v}){
+  const W=720,H=270,L=46,R=24,T=16,B=44,xmax=xs[xs.length-1],x=v=>L+v/xmax*(W-L-R),y=v=>T+(1-(v-yMin)/(1-yMin))*(H-T-B);
+  const svg=s("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"Accuracy against "+xLabel});
+  for(let p=yMin;p<=1.0001;p+=.2){svg.append(s("line",{x1:L,y1:y(p),x2:W-R,y2:y(p),stroke:"var(--grid)"}));svg.append(s("text",{x:L-8,y:y(p)+4,"text-anchor":"end",class:"tick"},Math.round(p*100)+"%"));}
+  xs.forEach(v=>svg.append(s("text",{x:x(v),y:H-B+18,"text-anchor":"middle",class:"tick"},fmtX(v))));
+  svg.append(s("text",{x:(L+W-R)/2,y:H-4,"text-anchor":"middle"},xLabel));
+  const cross=s("line",{y1:T,y2:H-B,stroke:"var(--axis)","stroke-width":1});svg.append(cross);
+  series.forEach(se=>{svg.append(s("path",{d:xs.map((v,i)=>`${i?"L":"M"}${x(v)},${y(se.vals[i])}`).join(" "),fill:"none",stroke:se.color,"stroke-width":2,"stroke-linejoin":"round","stroke-linecap":"round"}));
+    xs.forEach((v,i)=>svg.append(s("circle",{cx:x(v),cy:y(se.vals[i]),r:i===sel?6.5:4.5,fill:se.color,stroke:"var(--surface)","stroke-width":2})));
+    svg.append(s("text",{x:x(xs[sel])+(sel===xs.length-1?-10:10),y:y(se.vals[sel])-11,"text-anchor":sel===xs.length-1?"end":"start",class:"ink","font-weight":700,"font-size":13},pct(se.vals[sel])));});
+  const setCross=i=>{cross.setAttribute("x1",x(xs[i]));cross.setAttribute("x2",x(xs[i]));};setCross(sel);
+  const hit=s("rect",{class:"hit",x:L-12,y:T,width:W-L-R+24,height:H-T-B});
+  const near=ev=>{const r=svg.getBoundingClientRect(),px=(ev.clientX-r.left)/r.width*W;let b=0;xs.forEach((v,i)=>{if(Math.abs(x(v)-px)<Math.abs(x(xs[b])-px))b=i;});return b;};
+  hit.addEventListener("pointermove",ev=>{const i=near(ev);setCross(i);showTip(ev,t=>{t.append(h("div",{text:xLabel+": "+fmtX(xs[i])}));
+    series.forEach(se=>t.append(h("div",{},h("span",{class:"k",style:`border-color:${se.color}`}),h("b",{text:pct(se.vals[i],1)+" "}),h("span",{text:se.name}))));});});
+  hit.addEventListener("pointerleave",()=>{hideTip();setCross(sel);});
+  hit.addEventListener("click",ev=>onPick(near(ev)));
+  svg.append(hit);el.replaceChildren(svg);
+}
+function fillTable(sel,head,rows){const t=$(sel);t.replaceChildren(h("thead",{},h("tr",{},head.map((x,i)=>h("th",{class:i?"num":"",text:x})))),h("tbody",{},rows.map(r=>h("tr",{},r.map((x,i)=>h("td",{class:i?"num":"",text:x}))))));}
+
+/* ---------- 4. jitter ---------- */
+function drawJit(){const i=+$("#jit").value,J=D.jitter;
+  $("#jitVal").textContent=J.ms[i]===0?"none":J.ms[i]+" ms";$("#jT").textContent=pct(J.timing[i]);$("#jP").textContent=pct(J.proto[i]);
+  lineChart($("#jitChart"),{xs:J.ms,sel:i,xLabel:"simulated jitter (ms)",onPick:k=>{$("#jit").value=k;drawJit();},
+    series:[{name:"ClientHello, alone or with timing",color:"var(--s1)",vals:J.proto},{name:"Timing only",color:"var(--s2)",vals:J.timing}]});}
+$("#jit").oninput=drawJit;
+
+/* ---------- 5. samples ---------- */
+function drawSmp(){const i=+$("#smp").value,S=D.samples;
+  $("#smpVal").textContent=S.n[i];$("#smpAcc").textContent=pct(S.acc[i]);
+  lineChart($("#smpChart"),{xs:S.n,sel:i,xLabel:"handshakes averaged",onPick:k=>{$("#smp").value=k;drawSmp();},series:[{name:"Timing only",color:"var(--s2)",vals:S.acc}]});}
+$("#smp").oninput=drawSmp;
+
+/* ---------- 6. versions and builds ---------- */
+function meter(label,color,v,note){return h("div",{class:"meter"},h("span",{},h("span",{class:"sw",style:`background:${color};margin-right:7px`}),h("span",{text:label})),
+  h("div",{class:"track"},h("div",{class:"fill",style:`width:${v*100}%;background:${color}`})),h("span",{class:"val",text:note||pct(v,v*100%1?1:0)}));}
+function mini(head,rows){return h("table",{class:"minitab"},h("thead",{},h("tr",{},head.map((x,i)=>h("th",{class:i?"num":"",text:x})))),h("tbody",{},rows.map(r=>h("tr",{},r.map((x,i)=>h("td",{class:i?"num":"",text:x}))))));}
+function drawCards(){const V=D.versions,Q=D.q3,A=D.aes,c=$("#cards");c.replaceChildren();
+  const o0=Object.keys(Q.median).find(k=>k.includes("O0")),cl=Object.keys(Q.median).find(k=>k.includes("clang")),o3=Object.keys(Q.median).find(k=>k.includes("O3"));
+  c.append(h("div",{class:"card"},h("h3",{text:"Three versions of OpenSSL"}),h("p",{text:"Can the observer tell 1.1.1w, 3.0.13 and 3.3.2 apart?"}),
+    meter("ClientHello","var(--s1)",V.proto),meter("Timing","var(--s2)",V.timing),meter("Both","var(--s3)",V.combined),
+    mini(["Version","Groups","Sig. algs","Median ms"],V.labels.map(l=>[l,V.feat[l].n_curves,V.feat[l].n_sigalgs,V.median[l].toFixed(1)])),
+    h("p",{style:"margin-top:8px",text:"The versions offer different numbers of supported groups and signature algorithms, so their hellos differ."})));
+  c.append(h("div",{class:"card"},h("h3",{text:"A different compiler setting"}),h("p",{text:"Trained on the default build of 3.3.2, then tested on a build with optimization turned off (gcc -O0)."}),
+    meter("ClientHello","var(--s1)",Q.transfer["protocol-only"][o0]),meter("Timing","var(--s2)",Q.transfer["timing-only"][o0]),meter("Both","var(--s3)",Q.transfer["combined"][o0]),
+    mini(["Build","Median ms"],[["gcc -O3 (default)",Q.median[o3].toFixed(1)],["clang",Q.median[cl].toFixed(1)],["gcc -O0",Q.median[o0].toFixed(1)]]),
+    h("p",{style:"margin-top:8px",text:"The unoptimized build takes about twice as long, so the timing model mistakes it for a slower version. The clang build scored 100% on all three."})));
+  c.append(h("div",{class:"card"},h("h3",{text:"AES-NI on or off"}),h("p",{text:"The same OpenSSL with the processor's AES instructions enabled or masked. The two ClientHellos are identical."}),
+    meter("ClientHello","var(--s1)",A.proto_acc,"50%"),meter("Speed test","var(--s2)",A.timing_acc),
+    mini(["Setting","AES-128-GCM speed"],[["AES-NI on",A.on.toFixed(1)+" GB/s"],["AES-NI masked",A.off.toFixed(2)+" GB/s"]]),
+    h("p",{style:"margin-top:8px",text:`With identical hellos the ClientHello can do no better than a coin flip (50%, by construction). Encryption is about ${Math.round(A.ratio)} times slower without AES-NI, but that was measured on the machine itself, not from the network.`})));
+}
+
+/* ---------- init ---------- */
+$("#tKnn").textContent=pct(D.acc.knn);$("#tSvm").textContent=pct(D.acc.svm);
+drawSeq();drawFP();drawStrip();drawCM();drawJit();drawSmp();drawCards();
+fillTable("#jitTable",["Jitter (ms)","Timing only","ClientHello only","Both"],D.jitter.ms.map((m,i)=>[m,pct(D.jitter.timing[i],1),pct(D.jitter.proto[i]),pct(D.jitter.combined[i])]));
+fillTable("#smpTable",["Handshakes averaged","Timing only"],D.samples.n.map((n,i)=>[n,pct(D.samples.acc[i],1)]));
+const m=location.hash.match(/^#(\d)$/);go(m?+m[1]-1:0);
+const q=new URLSearchParams(location.search);if(q.get("mys")&&D.feat[q.get("mys")]){mys=q.get("mys");mysStep=+q.get("n")||0;drawFP();}
+if(q.has("all")){seqShown=D.seq[seqLib].length;seqSel=seqShown-1;drawSeq();}
+</script>
+</body>
+</html>
