@@ -41,5 +41,6 @@ measures timing live, so it needs the built OpenSSL variants (its results are
 committed in `data/q3_results.json`).
 
 The scalability numbers come from one random seed (`default_rng(0)`); across
-seeds the 12-handshake accuracy is about 0.82 ± 0.02, so read the curve as a
+seeds the 12-handshake accuracy averages about 0.69 ± 0.02 (20 seeds; the
+committed seed gives 0.73, the highest of them), so read the curve as a
 trend, not as exact values. Run `ml_pipeline.py` (module 3) first — these read `family_dataset.csv`.
