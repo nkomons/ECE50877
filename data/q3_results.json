@@ -1,0 +1,22 @@
+{
+  "env_median_ms": {
+    "gcc-O3 (3.3.2)": 15.790368999944349,
+    "clang (3.3.2)": 15.795109000009688,
+    "gcc-O0 (3.3.2)": 31.945512500044515
+  },
+  "transfer": {
+    "protocol-only": {
+      "clang (3.3.2)": 1.0,
+      "gcc-O0 (3.3.2)": 1.0
+    },
+    "timing-only": {
+      "clang (3.3.2)": 1.0,
+      "gcc-O0 (3.3.2)": 0.425
+    },
+    "combined": {
+      "clang (3.3.2)": 1.0,
+      "gcc-O0 (3.3.2)": 1.0
+    }
+  },
+  "proto_fingerprint_identical": true
+}
